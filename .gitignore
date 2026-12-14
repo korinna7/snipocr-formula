@@ -1,0 +1,47 @@
+# Build output
+src/build/
+build/
+out/
+bin/
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Python environments and bytecode
+.venv*/
+venv*/
+env*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.vs/
+
+# Models: only the READMEs are tracked (weights come from Hugging Face and the models-v2 release)
+models/**
+!models/**/
+!models/**/README.md
+*.onnx
+*.pdiparams
+*.pdparams
+*.pt
+*.pth
+*.bin
+*.engine
+*.blob
+
+# Caches and packages
+cache/
+dist/
+*.zip
+*.7z
+*.tar
+*.tar.gz
+

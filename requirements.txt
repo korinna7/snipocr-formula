@@ -1,0 +1,9 @@
+# Build environment for snipocr: install with `uv pip install -r requirements.txt` (or `pip install -r`)
+# into the active Python environment before running src/build.ps1 (Windows) or src/build.sh (Linux).
+openvino==2026.4.1
+cmake
+ninja
+# src/tools/make_assets.py
+pyyaml
+# Linux builds only (RPATH of a bundled executable)
+patchelf; sys_platform == "linux"

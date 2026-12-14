@@ -1,0 +1,19 @@
+{
+  "//": "Tuning of the PP-OCRv6 text recogniser (CTC). Copied by the build to models/ppocr/rec.tuning.json. Model facts (input height, colour order) are in models/ppocr/rec.json (from inference.yml). No environment variable overrides these keys. See DEVELOPMENT.md, Configuration.",
+
+  "// --- input ---": "",
+  "// max_width": "Widest crop fed to the model in px; a longer line is squeezed to this. inference.yml says 320, the dynamic shapes of the model go to 3200.",
+  "max_width": 3200,
+  "// min_width": "Narrowest crop fed to the model in px (the width follows the crop's aspect ratio at the model's input height).",
+  "min_width": 8,
+  "// crop_pad_px": "A text crop is the detector box widened by this many px on every side (white fill outside the snip). Also used for the inline-formula probe crops.",
+  "crop_pad_px": 2,
+
+  "// --- per-character boxes (live overlay, --json chars) ---": "",
+  "// char_ink_contrast": "A pixel counts as ink when its grey level differs from the crop's background grey by more than this (0-255).",
+  "char_ink_contrast": 16,
+  "// char_search_frac": "A boundary between two characters is searched in a window of +-this fraction of the distance between their CTC centres, around the midpoint.",
+  "char_search_frac": 0.3,
+  "// char_snap_cap_frac": "Moving a boundary to the middle of the blank run it landed in is limited to this fraction of the centre distance, so a wide gap does not pull two boundaries together.",
+  "char_snap_cap_frac": 0.15
+}

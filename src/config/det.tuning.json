@@ -1,0 +1,31 @@
+{
+  "//": "Tuning of the PP-OCRv6 text detector (DB). Copied by the build to models/ppocr/det.tuning.json. Model facts (mean, std, scale, thresh, unclip_ratio) are in models/ppocr/det.json (from inference.yml). Precedence: det.json < this file. No environment variable overrides these keys. box_thresh, max_candidates and color_order deliberately override what inference.yml says. See DEVELOPMENT.md, Configuration.",
+
+  "// --- input ---": "",
+  "// limit": "The long side of the image is scaled to this many px before detection (inference.yml has no such resize).",
+  "limit": 1280,
+  "// snap": "Each side of the resized image is rounded to a multiple of this (the DB network needs 32).",
+  "snap": 32,
+  "// min_side": "Smallest side of the resized image in px.",
+  "min_side": 32,
+  "// color_order": "Channel order fed to the model: \"rgb\" or \"bgr\". inference.yml says BGR (OpenCV); the code has always fed RGB.",
+  "color_order": "rgb",
+
+  "// --- postprocess ---": "",
+  "// box_thresh": "A component is dropped when the mean detector score inside it is below this (0-1]. inference.yml says 0.45.",
+  "box_thresh": 0.35,
+  "// max_candidates": "Keep at most this many components before filtering; 0 = no cap. inference.yml says 3000.",
+  "max_candidates": 0,
+  "// min_component_px": "Components with fewer pixels in the (downscaled) probability map are noise and dropped.",
+  "min_component_px": 16,
+  "// min_box_w": "Boxes narrower than this many image px (before the unclip growth) are dropped.",
+  "min_box_w": 10,
+  "// min_box_h": "Boxes lower than this many image px (before the unclip growth) are dropped.",
+  "min_box_h": 6,
+
+  "// --- text height (decides tiling) ---": "",
+  "// line_aspect": "A box counts as a text line, not a single word, when its width is more than line_aspect times its height ...",
+  "line_aspect": 4,
+  "// line_min_w": "... or wider than this many px. The median height of the lines is the text height.",
+  "line_min_w": 80
+}

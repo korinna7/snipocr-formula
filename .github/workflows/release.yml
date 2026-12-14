@@ -1,0 +1,109 @@
+# Builds snipocr.exe + snipocr-live.exe on Windows and packages the three zips (full, fast, text).
+#   push of a tag v*   build, smoke test, publish a GitHub release with the zips
+#   workflow_dispatch  build and smoke test, upload the zips as Actions artifacts only (no release)
+# Models: public ones from Hugging Face (the commands of models/*/README.md), our own ones from the
+# models-only release `models-v2` of this repo (made by src/tools/pack_models.py).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Python environment (requirements.txt + huggingface_hub)
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true  # a failing native command stops the step
+          uv venv --python 3.12
+          uv pip install -r requirements.txt huggingface_hub
+          # Later steps use this environment: put it first on PATH.
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $PWD ".venv\Scripts")
+          Add-Content -Path $env:GITHUB_ENV -Value "VIRTUAL_ENV=$(Join-Path $PWD '.venv')"
+
+      - name: Download the public models (Hugging Face)
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true  # a failing native command stops the step
+          hf download PaddlePaddle/PP-OCRv6_small_det_onnx --local-dir models/text-det/PP-OCRv6_small_det
+          hf download PaddlePaddle/PP-OCRv6_small_rec_onnx --local-dir models/text-rec/PP-OCRv6_small_rec
+          # make_assets.py only needs inference.yml of plus-M (vocab.tsv, model.json).
+          hf download PaddlePaddle/PP-FormulaNet_plus-M inference.yml --local-dir models/formula-rec/PP-FormulaNet_plus-M
+
+      - name: Download our models (release models-v2) and verify SHA256SUMS
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true  # a failing native command stops the step
+          $dir = Join-Path $env:RUNNER_TEMP "models-v2"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download models-v2 --repo $env:GITHUB_REPOSITORY --dir $dir
+          Push-Location $dir
+          $expected = @("plus-M-ov.zip", "plus-M-ov-int8.zip", "mfd.onnx")
+          $listed = @{}
+          foreach ($line in Get-Content SHA256SUMS) {
+            if (-not $line.Trim()) { continue }
+            $hash, $name = $line -split '\s+', 2
+            $name = $name.Trim().TrimStart('*')
+            $listed[$name] = $true
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $name).Hash.ToLowerInvariant()
+            if ($actual -ne $hash.ToLowerInvariant()) { throw "SHA256 mismatch: $name" }
+            Write-Output "sha256 ok: $name"
+          }
+          foreach ($n in $expected) { if (-not $listed.ContainsKey($n)) { throw "SHA256SUMS has no entry for $n" } }
+          Pop-Location
+          New-Item -ItemType Directory -Force -Path models/formula-det/mfd-yolo26s-v9e | Out-Null
+          Copy-Item (Join-Path $dir "mfd.onnx") models/formula-det/mfd-yolo26s-v9e/mfd.onnx
+          Expand-Archive -LiteralPath (Join-Path $dir "plus-M-ov.zip") -DestinationPath models/formula-rec/plus-M-ov -Force
+          Expand-Archive -LiteralPath (Join-Path $dir "plus-M-ov-int8.zip") -DestinationPath models/formula-rec/plus-M-ov-int8 -Force
+
+      - name: Make the text assets (vocab.tsv, model.json, ppocr_keys.txt)
+        run: python -I src/tools/make_assets.py
+
+      - name: Build and verify (src/build.ps1)
+        run: pwsh -File src/build.ps1
+
+      - name: Version label
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $v = $env:GITHUB_REF_NAME }
+          else { $v = "dispatch-" + $env:GITHUB_SHA.Substring(0, 7) }
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$v"
+
+      - name: Package and smoke test
+        run: python -I src/tools/package.py --version $env:VERSION --platform-check --smoke --out dist
+
+      - name: Publish the release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true  # a failing native command stops the step
+          $zips = @(Get-ChildItem dist -Filter "*.zip" | ForEach-Object { $_.FullName })
+          if ($zips.Count -ne 3) { throw "expected 3 zips, found $($zips.Count)" }
+          gh release create $env:GITHUB_REF_NAME @zips --repo $env:GITHUB_REPOSITORY --title "snipocr-formula $env:GITHUB_REF_NAME" --generate-notes --verify-tag `
+            --notes "Recommended download: the fast package (*-fast.zip, Snipaste Options: --fast). full adds the FP16 formula models (most accurate, slower); text leaves formulas out. Setup: README.md."
+
+      - name: Upload the zips as artifacts (no release)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: snipocr-formula-${{ env.VERSION }}
+          path: dist/*.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

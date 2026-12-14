@@ -1,0 +1,18 @@
+{
+  "//": "Tuning of the formula detector (mfd.onnx, YOLO). Copied by the build to models/mfd.tuning.json. Model facts (imgsz, stride, class names) come from the ONNX metadata; only imgsz may be overridden here. Precedence: ONNX metadata < this file. No environment variable overrides these keys. This file replaces the former optional models/mfd.json. See DEVELOPMENT.md, Configuration.",
+
+  "// conf": "Score threshold (0-1]: detections below it are dropped.",
+  "conf": 0.25,
+  "// nms": "Per-class NMS IoU (0-1]: of two overlapping boxes of one class the weaker is dropped above this. Also the NMS IoU for formula boxes merged across tiling windows.",
+  "nms": 0.45,
+  "// max_boxes": "Most boxes kept per image after NMS.",
+  "max_boxes": 300,
+  "// min_box_px": "Decoded boxes with a side shorter than this many image px are dropped.",
+  "min_box_px": 2,
+  "// grey_from": "Coloured pixels are blended toward their BT.601 luminance before detection: above this chroma (max - min channel, 0-255) ... 255 = off. The detector misses formulas in blue ink (pure blue: 15 -> 8 boxes on one snip), since the training pages are almost all black ink. Grey and tinted pixels stay as they are (measured tinted backgrounds and highlights: chroma up to 80; blue and red ink: 158-255): any change to a snip's background moves borderline boxes.",
+  "grey_from": 96,
+  "// grey_full": "... and fully from this chroma (at or below grey_from = a hard switch).",
+  "grey_full": 160,
+  "// imgsz": "Letterbox size override: null = use the ONNX metadata (the square size the model was exported at); an integer (or [h, w] with h == w) replaces it. Must be a multiple of the stride and match the model's input shape.",
+  "imgsz": null
+}
